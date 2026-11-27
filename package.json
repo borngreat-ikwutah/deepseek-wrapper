@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test": "cargo test --release --manifest-path src-tauri/Cargo.toml",
+    "smoke": "bash scripts/smoke-test.sh"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

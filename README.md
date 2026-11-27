@@ -28,9 +28,17 @@ server process tree is terminated when the app exits. Packages ship as `.deb`,
 ```
 
 - Bind address is hard-coded to `127.0.0.1`; the UI is never exposed on the LAN.
+- After startup the wrapper verifies the listening socket via `/proc/net/tcp{,6}`
+  and refuses to continue if `dsh` bound to a wildcard/LAN address.
+- If the server dies unexpectedly, it is relaunched automatically (up to 5 times)
+  and the window is pointed at the new port.
 - The server runs in its own process group, so `SIGTERM`/`SIGKILL` reach any
   children `dsh` spawns.
 - Cleanup runs on window close, app exit, and on `SIGINT`/`SIGTERM`/`SIGHUP`.
+- When launched from a desktop entry, `dsh` is located even if the GUI PATH lacks
+  npm/nvm directories: the wrapper also probes `~/.npm-global/bin`,
+  `~/.local/bin`, `~/.nvm/versions/node/*/bin`, Volta, pnpm, asdf, `/usr/local/bin`,
+  and finally `npm prefix -g`.
 
 ## Requirements
 
@@ -56,6 +64,17 @@ server process tree is terminated when the app exits. Packages ship as `.deb`,
   sudo dnf install webkit2gtk4.1-devel openssl-devel libappindicator-gtk3-devel \
       librsvg2-devel patchelf
   ```
+
+## Tests
+
+```bash
+npm test        # unit tests: readiness probe, loopback enforcement
+npm run smoke   # end-to-end with a mock dsh (needs a display)
+```
+
+`npm run smoke` uses `scripts/mock-dsh.sh` to serve a page and spawn a
+grandchild, then asserts the server tree is fully reaped when the app exits.
+Under CI run it with `xvfb-run -a npm run smoke`.
 
 ## Configuration
 
