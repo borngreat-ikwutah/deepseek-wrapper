@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Deepseek Harness",
+  "productName": "deepseek-harness",
   "version": "0.1.0",
   "identifier": "com.deepseek.harness",
   "build": {
@@ -27,6 +27,10 @@
     "active": true,
     "targets": ["deb", "rpm", "appimage"],
     "category": "DeveloperTool",
+    "publisher": "Borngreat Ikwutah",
+    "homepage": "https://github.com/borngreat-ikwutah/deepseek-wrapper",
+    "copyright": "Copyright (c) 2026 Borngreat Ikwutah",
+    "license": "MIT",
     "shortDescription": "Native desktop shell for DeepSeek Harness",
     "longDescription": "A lightweight Linux desktop wrapper that launches `dsh web` on a loopback port, renders the local UI in WebKitGTK, and cleans up the server on exit.",
     "icon": [
@@ -37,10 +41,12 @@
     ],
     "linux": {
       "deb": {
-        "recommends": ["nodejs"]
+        "recommends": ["nodejs"],
+        "desktopTemplate": "deepseek-harness.desktop.hbs"
       },
       "rpm": {
-        "recommends": ["nodejs"]
+        "recommends": ["nodejs"],
+        "desktopTemplate": "deepseek-harness.desktop.hbs"
       }
     }
   }

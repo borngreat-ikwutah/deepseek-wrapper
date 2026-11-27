@@ -1,12 +1,41 @@
 # Deepseek Harness — Linux Desktop Shell
 
+[![build](https://github.com/borngreat-ikwutah/deepseek-wrapper/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/borngreat-ikwutah/deepseek-wrapper/actions/workflows/build.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey)
+
 A lightweight, cross-distro Linux desktop wrapper for **DeepSeek Harness**
 (`@deepseek-ai/dsh`), built with **Tauri v2** and **Rust**.
 
 It launches `dsh web` on a **loopback-only** port, renders the local harness UI
 inside a native **WebKitGTK** window (no bundled Chromium), and guarantees the
-server process tree is terminated when the app exits. Packages ship as `.deb`,
-`.rpm`, and `.AppImage`.
+server process tree is terminated when the app exits. Ships as `.deb`, `.rpm`,
+and `.AppImage`.
+
+## Download
+
+Prebuilt packages are produced by CI for every push to `main`:
+
+- **Releases** (tagged): <https://github.com/borngreat-ikwutah/deepseek-wrapper/releases>
+- **Latest CI artifacts**: open the latest
+  [build run](https://github.com/borngreat-ikwutah/deepseek-wrapper/actions/workflows/build.yml),
+  then download `deepseek-harness-linux-<sha>`.
+
+```bash
+# Debian / Ubuntu / Zorin / Mint
+sudo dpkg -i deepseek-harness_*_amd64.deb
+sudo apt-get install -f
+
+# Fedora / RHEL / openSUSE
+sudo dnf install ./deepseek-harness-*.x86_64.rpm
+
+# Any distro (portable, no install)
+chmod +x deepseek-harness_*_amd64.AppImage
+./deepseek-harness_*_amd64.AppImage
+```
+
+The `.AppImage` is larger (~84 MB) because it bundles the GTK/WebKit runtime so
+it can run across distributions.
 
 ## How it works
 
@@ -42,20 +71,20 @@ server process tree is terminated when the app exits. Packages ship as `.deb`,
 
 ## Requirements
 
-- **DeepSeek Harness CLI** on `PATH`:
+- **DeepSeek Harness CLI** on `PATH` (or set `DSH_BIN`):
 
   ```bash
   npm install -g @deepseek-ai/dsh
   # verify: dsh --version
   ```
 
-- **Rust** (1.77+) and **Node.js/npm** (only to run the Tauri CLI and to host `dsh`).
+- **Rust** (1.77+) and **Node.js/npm** (to run the Tauri CLI and to host `dsh`).
 - Linux build libraries (Debian/Ubuntu/Zorin):
 
   ```bash
   sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
       libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
-      patchelf
+      patchelf libfuse2
   ```
 
   Fedora/RHEL:
@@ -64,17 +93,6 @@ server process tree is terminated when the app exits. Packages ship as `.deb`,
   sudo dnf install webkit2gtk4.1-devel openssl-devel libappindicator-gtk3-devel \
       librsvg2-devel patchelf
   ```
-
-## Tests
-
-```bash
-npm test        # unit tests: readiness probe, loopback enforcement
-npm run smoke   # end-to-end with a mock dsh (needs a display)
-```
-
-`npm run smoke` uses `scripts/mock-dsh.sh` to serve a page and spawn a
-grandchild, then asserts the server tree is fully reaped when the app exits.
-Under CI run it with `xvfb-run -a npm run smoke`.
 
 ## Configuration
 
@@ -85,45 +103,43 @@ Under CI run it with `xvfb-run -a npm run smoke`.
 
 Server output is appended to `/tmp/deepseek-harness.log`.
 
-## Develop
+## Build from source
 
 ```bash
 npm install
-npm run dev
-```
-
-## Build packages
-
-```bash
 npm run build
 ```
 
 Artifacts land in `src-tauri/target/release/bundle/`:
 
 ```
-bundle/deb/*.deb
-bundle/rpm/*.rpm
-bundle/appimage/*.AppImage
+bundle/deb/deepseek-harness_<version>_amd64.deb
+bundle/rpm/deepseek-harness-<version>-1.x86_64.rpm
+bundle/appimage/deepseek-harness_<version>_amd64.AppImage
 ```
 
-Install:
+For live development:
 
 ```bash
-# Debian / Ubuntu / Zorin / Mint
-sudo dpkg -i src-tauri/target/release/bundle/deb/*.deb
-sudo apt-get install -f
-
-# Fedora / RHEL / openSUSE
-sudo dnf install src-tauri/target/release/bundle/rpm/*.rpm
-
-# Any distro (portable, no install)
-chmod +x src-tauri/target/release/bundle/appimage/*.AppImage
-./src-tauri/target/release/bundle/appimage/*.AppImage
+npm run dev
 ```
 
-The `.deb`/`.rpm` packages list `nodejs` as a *recommendation* (soft dependency)
-because `dsh` itself is distributed via npm. If you prefer a hard dependency,
-add it under `bundle.linux.deb.depends` in `src-tauri/tauri.conf.json`.
+## Tests
+
+```bash
+npm test        # unit tests: readiness probe, loopback enforcement
+npm run smoke   # end-to-end with a mock dsh (needs a display)
+```
+
+`npm run smoke` uses `scripts/mock-dsh.sh` to serve a page and spawn a
+grandchild, then asserts the server tree is fully reaped when the app exits.
+Under CI or on a headless box run it with `xvfb-run -a npm run smoke`.
+
+## CI
+
+`.github/workflows/build.yml` builds all three bundles on Ubuntu 22.04 (older
+glibc for wider compatibility), runs the Rust tests, and uploads the packages as
+workflow artifacts. Pushing a `v*` tag also publishes them to a GitHub Release.
 
 ## Security notes
 
@@ -134,4 +150,4 @@ add it under `bundle.linux.deb.depends` in `src-tauri/tauri.conf.json`.
 
 ## License
 
-MIT (see `LICENSE`).
+MIT — see [LICENSE](LICENSE).

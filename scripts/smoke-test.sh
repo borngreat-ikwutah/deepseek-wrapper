@@ -31,11 +31,11 @@ env \
   MOCK_DSH_PORT_FILE="$port_file" \
   MOCK_DSH_PID_FILE="$pid_file" \
   MOCK_DSH_CHILD_FILE="$child_file" \
-  setsid "$bin" &
+  "$bin" &
 app_pid=$!
 
 cleanup() {
-  kill -TERM -- "-$app_pid" 2>/dev/null || kill -TERM "$app_pid" 2>/dev/null || true
+  kill -TERM "$app_pid" 2>/dev/null || true
   wait "$app_pid" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -66,8 +66,8 @@ echo "OK: server is serving on loopback port $port"
 server_pid="$(cat "$pid_file")"
 child_pid="$(cat "$child_file")"
 
-# Terminate the whole session group; the app's SIGTERM handler should reap dsh.
-kill -TERM -- "-$app_pid" 2>/dev/null || true
+# The app's SIGTERM handler should reap dsh and its children.
+kill -TERM "$app_pid" 2>/dev/null || true
 wait "$app_pid" 2>/dev/null || true
 trap - EXIT
 
