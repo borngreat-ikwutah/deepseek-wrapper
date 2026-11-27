@@ -3,6 +3,8 @@
 [![build](https://github.com/borngreat-ikwutah/deepseek-wrapper/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/borngreat-ikwutah/deepseek-wrapper/actions/workflows/build.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey)
+![GitHub stars](https://img.shields.io/github/stars/borngreat-ikwutah/deepseek-wrapper?style=social)
+![GitHub downloads](https://img.shields.io/github/downloads/borngreat-ikwutah/deepseek-wrapper/total)
 
 A lightweight, cross-distro Linux desktop wrapper for **DeepSeek Harness**
 (`@deepseek-ai/dsh`), built with **Tauri v2** and **Rust**.
