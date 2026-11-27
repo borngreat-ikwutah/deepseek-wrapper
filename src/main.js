@@ -1,65 +1,39 @@
 const { invoke } = window.__TAURI__.core;
 
-const transcript = document.getElementById("transcript");
-const form = document.getElementById("prompt-form");
-const input = document.getElementById("prompt");
-const sendBtn = document.getElementById("send");
 const statusEl = document.getElementById("status");
+const spinner = document.getElementById("spinner");
+const errorBox = document.getElementById("error");
+const errorText = document.getElementById("error-text");
+const retryBtn = document.getElementById("retry");
+const quitBtn = document.getElementById("quit");
+const hint = document.querySelector(".splash__hint");
 
-function setStatus(text, state) {
-  statusEl.textContent = text;
-  statusEl.dataset.state = state;
+function showError(message) {
+  spinner.hidden = true;
+  statusEl.hidden = true;
+  hint.hidden = true;
+  errorText.textContent = message;
+  errorBox.hidden = false;
 }
 
-function appendMessage(kind, text) {
-  const empty = transcript.querySelector(".transcript__empty");
-  if (empty) empty.remove();
-
-  const el = document.createElement("div");
-  el.className = `message message--${kind}`;
-  el.textContent = text;
-  transcript.appendChild(el);
-  transcript.scrollTop = transcript.scrollHeight;
-}
-
-async function sendPrompt(prompt) {
-  appendMessage("user", prompt);
-  input.value = "";
-  input.style.height = "auto";
-  sendBtn.disabled = true;
-  setStatus("Thinking…", "thinking");
+async function boot(restart) {
+  errorBox.hidden = true;
+  statusEl.hidden = false;
+  spinner.hidden = false;
+  hint.hidden = false;
+  statusEl.textContent = restart ? "Restarting local server…" : "Starting local server…";
 
   try {
-    const reply = await invoke("send_prompt", { prompt });
-    appendMessage("assistant", reply);
-    setStatus("Ready", "idle");
+    // Resolves only once the loopback server is ready. The Rust side then
+    // navigates this window to the harness UI, so this page is replaced.
+    await invoke(restart ? "restart_harness" : "start_harness");
+    statusEl.textContent = "Loading interface…";
   } catch (err) {
-    appendMessage("error", String(err));
-    setStatus("Error", "error");
-  } finally {
-    sendBtn.disabled = false;
-    input.focus();
+    showError(typeof err === "string" ? err : JSON.stringify(err));
   }
 }
 
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const prompt = input.value.trim();
-  if (!prompt) return;
-  sendPrompt(prompt);
-});
+retryBtn.addEventListener("click", () => boot(true));
+quitBtn.addEventListener("click", () => invoke("quit_app"));
 
-input.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    form.requestSubmit();
-  }
-});
-
-// Auto-grow the textarea up to a limit.
-input.addEventListener("input", () => {
-  input.style.height = "auto";
-  input.style.height = `${Math.min(input.scrollHeight, 200)}px`;
-});
-
-input.focus();
+boot(false);

@@ -1,53 +1,76 @@
-# Deepseek Harness — Desktop Wrapper
+# Deepseek Harness — Linux Desktop Shell
 
-A lightweight desktop app around the Deepseek chat API, built with
-[Tauri v2](https://tauri.app). Tauri uses the operating system's native webview
-(WebKitGTK on Linux) instead of bundling Chromium, so the app stays small and
-ships as native **`.deb`** and **`.rpm`** packages.
+A lightweight, cross-distro Linux desktop wrapper for **DeepSeek Harness**
+(`@deepseek-ai/dsh`), built with **Tauri v2** and **Rust**.
+
+It launches `dsh web` on a **loopback-only** port, renders the local harness UI
+inside a native **WebKitGTK** window (no bundled Chromium), and guarantees the
+server process tree is terminated when the app exits. Packages ship as `.deb`,
+`.rpm`, and `.AppImage`.
 
 ## How it works
 
-- Frontend: plain HTML/CSS/JS in `src/` (no bundler, no build step).
-- Backend: Rust in `src-tauri/`. The `send_prompt` command calls an
-  OpenAI-compatible `/chat/completions` endpoint and returns the reply.
-- The API key never reaches the frontend; it stays in the Rust process.
+```
+┌─────────────────────────────┐
+│ Tauri window (WebKitGTK)    │
+│  http://127.0.0.1:<port>    │  ← renders the harness UI
+└──────────────▲──────────────┘
+               │ navigates once ready
+┌──────────────┴──────────────┐
+│ Rust shell (src-tauri)      │
+│  • picks a free loopback port│
+│  • spawns `dsh web --host 127.0.0.1 --port N`
+│  • polls until ready (45s)   │
+│  • kills the whole process group on exit
+└──────────────┬──────────────┘
+               │ child process (own process group)
+        `dsh web` ── writes logs to /tmp/deepseek-harness.log
+```
+
+- Bind address is hard-coded to `127.0.0.1`; the UI is never exposed on the LAN.
+- The server runs in its own process group, so `SIGTERM`/`SIGKILL` reach any
+  children `dsh` spawns.
+- Cleanup runs on window close, app exit, and on `SIGINT`/`SIGTERM`/`SIGHUP`.
 
 ## Requirements
 
-- Rust (1.77+) and Cargo
-- Node.js + npm (only to run the Tauri CLI)
-- Build libraries for WebKitGTK. On Debian/Ubuntu/Zorin:
+- **DeepSeek Harness CLI** on `PATH`:
+
+  ```bash
+  npm install -g @deepseek-ai/dsh
+  # verify: dsh --version
+  ```
+
+- **Rust** (1.77+) and **Node.js/npm** (only to run the Tauri CLI and to host `dsh`).
+- Linux build libraries (Debian/Ubuntu/Zorin):
 
   ```bash
   sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
-      libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
+      patchelf
   ```
 
-  For `.rpm` output you also need an RPM toolchain/host that Tauri's bundler can
-  target (see below).
+  Fedora/RHEL:
+
+  ```bash
+  sudo dnf install webkit2gtk4.1-devel openssl-devel libappindicator-gtk3-devel \
+      librsvg2-devel patchelf
+  ```
 
 ## Configuration
 
-The backend reads these environment variables at runtime:
+| Variable       | Default        | Purpose                                             |
+| -------------- | -------------- | --------------------------------------------------- |
+| `DSH_BIN`      | auto (`dsh`)   | Full path to the `dsh` executable.                  |
+| `DSH_WEB_PORT` | auto (free)    | Pin a specific loopback port (must be >= 1024).     |
 
-| Variable            | Required | Default                   |
-| ------------------- | -------- | ------------------------- |
-| `DEEPSEEK_API_KEY`  | yes      | —                         |
-| `DEEPSEEK_BASE_URL` | no       | `https://api.deepseek.com` |
-| `DEEPSEEK_MODEL`    | no       | `deepseek-chat`           |
-
-See `.env.example`. Because the app is launched from a desktop launcher, export
-the variables in the environment that launches it, e.g.
-
-```bash
-DEEPSEEK_API_KEY=sk-... ./deepseek-wrapper
-```
+Server output is appended to `/tmp/deepseek-harness.log`.
 
 ## Develop
 
 ```bash
 npm install
-npm run dev        # opens the app with hot reload
+npm run dev
 ```
 
 ## Build packages
@@ -56,21 +79,40 @@ npm run dev        # opens the app with hot reload
 npm run build
 ```
 
-Artifacts:
+Artifacts land in `src-tauri/target/release/bundle/`:
 
-- `src-tauri/target/release/bundle/deb/*.deb`
-- `src-tauri/target/release/bundle/rpm/*.rpm`
-
-Install them:
-
-```bash
-# Debian / Ubuntu / Zorin
-sudo dpkg -i src-tauri/target/release/bundle/deb/*.deb
-sudo apt-get install -f      # resolve missing deps if needed
-
-# Fedora / RHEL / openSUSE
-sudo rpm -i src-tauri/target/release/bundle/rpm/*.rpm
-# or: sudo dnf install ./path/to/file.rpm
+```
+bundle/deb/*.deb
+bundle/rpm/*.rpm
+bundle/appimage/*.AppImage
 ```
 
-The binary itself is `src-tauri/target/release/deepseek-wrapper`.
+Install:
+
+```bash
+# Debian / Ubuntu / Zorin / Mint
+sudo dpkg -i src-tauri/target/release/bundle/deb/*.deb
+sudo apt-get install -f
+
+# Fedora / RHEL / openSUSE
+sudo dnf install src-tauri/target/release/bundle/rpm/*.rpm
+
+# Any distro (portable, no install)
+chmod +x src-tauri/target/release/bundle/appimage/*.AppImage
+./src-tauri/target/release/bundle/appimage/*.AppImage
+```
+
+The `.deb`/`.rpm` packages list `nodejs` as a *recommendation* (soft dependency)
+because `dsh` itself is distributed via npm. If you prefer a hard dependency,
+add it under `bundle.linux.deb.depends` in `src-tauri/tauri.conf.json`.
+
+## Security notes
+
+- The harness binds to `127.0.0.1` only; there is no network-facing listener.
+- The wrapper does not proxy, intercept, or persist harness traffic.
+- The Tauri webview navigates to the local server once; IPC is not exposed to
+  the harness page.
+
+## License
+
+MIT (see `LICENSE`).

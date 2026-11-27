@@ -7,26 +7,29 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="app">
-      <header class="app__header">
-        <h1>Deepseek Harness</h1>
-        <span id="status" class="status" data-state="idle">Ready</span>
-      </header>
+    <main class="splash">
+      <div class="logo" aria-hidden="true">
+        <div class="logo__bubble">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
 
-      <section id="transcript" class="transcript" aria-live="polite">
-        <p class="transcript__empty">Ask Deepseek anything to get started.</p>
+      <h1 class="splash__title">Deepseek Harness</h1>
+      <p id="status" class="splash__status">Starting local server…</p>
+      <div id="spinner" class="spinner" role="status" aria-live="polite"></div>
+
+      <section id="error" class="error" hidden>
+        <p class="error__title">Could not start DeepSeek Harness</p>
+        <pre id="error-text" class="error__text"></pre>
+        <div class="error__actions">
+          <button id="retry" class="btn btn--primary" type="button">Try again</button>
+          <button id="quit" class="btn" type="button">Quit</button>
+        </div>
       </section>
 
-      <form id="prompt-form" class="composer">
-        <textarea
-          id="prompt"
-          class="composer__input"
-          rows="3"
-          placeholder="Type your prompt…  (Enter to send, Shift+Enter for newline)"
-          required
-        ></textarea>
-        <button id="send" class="composer__send" type="submit">Send</button>
-      </form>
+      <p class="splash__hint">
+        Requires the harness CLI: <code>npm install -g @deepseek-ai/dsh</code>
+      </p>
     </main>
     <script src="main.js"></script>
   </body>
