@@ -1,0 +1,15 @@
+# Rust
+/target
+src-tauri/target
+
+# Node
+node_modules
+
+# Tauri generated
+src-tauri/gen
+
+# Environment / secrets
+.env
+
+# Logs
+*.log

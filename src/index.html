@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Deepseek Harness</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="app__header">
+        <h1>Deepseek Harness</h1>
+        <span id="status" class="status" data-state="idle">Ready</span>
+      </header>
+
+      <section id="transcript" class="transcript" aria-live="polite">
+        <p class="transcript__empty">Ask Deepseek anything to get started.</p>
+      </section>
+
+      <form id="prompt-form" class="composer">
+        <textarea
+          id="prompt"
+          class="composer__input"
+          rows="3"
+          placeholder="Type your prompt…  (Enter to send, Shift+Enter for newline)"
+          required
+        ></textarea>
+        <button id="send" class="composer__send" type="submit">Send</button>
+      </form>
+    </main>
+    <script src="main.js"></script>
+  </body>
+</html>
