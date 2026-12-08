@@ -2,8 +2,10 @@
 
 use std::collections::HashSet;
 use std::ffi::OsString;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub const LOOPBACK_HOST: &str = "127.0.0.1";
@@ -21,6 +23,8 @@ pub struct Environment {
 pub struct Harness {
     child: Child,
     port: u16,
+    /// URL with the auth token that `dsh web` prints at startup, once seen.
+    printed_url: Arc<Mutex<Option<String>>>,
 }
 
 impl Harness {
@@ -30,6 +34,17 @@ impl Harness {
 
     pub fn url(&self) -> String {
         format!("http://{LOOPBACK_HOST}:{}", self.port)
+    }
+
+    /// URL the window should navigate to: the printed token URL when `dsh`
+    /// has announced one (the bare URL only serves an auth-required page),
+    /// otherwise the bare loopback URL.
+    pub fn navigate_url(&self) -> String {
+        self.printed_url
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .clone()
+            .unwrap_or_else(|| self.url())
     }
 
     pub fn has_exited(&mut self) -> Option<ExitStatus> {
@@ -250,15 +265,38 @@ pub fn pick_port() -> Result<u16, String> {
     Ok(port)
 }
 
-fn log_stdio() -> Stdio {
-    match std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(log_path())
-    {
-        Ok(file) => Stdio::from(file),
-        Err(_) => Stdio::null(),
-    }
+/// Finds the token URL `dsh web` prints at startup, e.g.
+/// `dsh web: http://127.0.0.1:49152/?token=…`.
+fn extract_url(line: &str) -> Option<String> {
+    line.split_whitespace()
+        .find(|word| word.starts_with("http://") && word.contains("token="))
+        .map(|word| word.trim_end_matches(['.', ',']).to_string())
+}
+
+/// Forwards one child stream to the log file line by line, watching for the
+/// printed token URL. The thread ends when the child closes the stream.
+fn forward_output<R: Read + Send + 'static>(
+    stream: R,
+    printed_url: Arc<Mutex<Option<String>>>,
+) {
+    std::thread::spawn(move || {
+        let mut log = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log_path())
+            .ok();
+        let reader = BufReader::new(stream);
+        for line in reader.lines() {
+            let Ok(line) = line else { break };
+            if let Some(url) = extract_url(&line) {
+                *printed_url.lock().unwrap_or_else(|err| err.into_inner()) = Some(url);
+            }
+            if let Some(file) = log.as_mut() {
+                let _ = writeln!(file, "{line}");
+                let _ = file.flush();
+            }
+        }
+    });
 }
 
 fn base_command(env: &Environment) -> Result<Command, String> {
@@ -275,7 +313,8 @@ fn base_command(env: &Environment) -> Result<Command, String> {
     }
 
     Err("Could not find the `dsh` executable. Install it with \
-         `npm install -g @deepseek-ai/dsh`, or set DSH_BIN to its full path."
+         `bun add -g @deepseek-ai/dsh` or `npm install -g @deepseek-ai/dsh`, \
+         or set DSH_BIN to its full path."
         .to_string())
 }
 
@@ -292,8 +331,8 @@ pub fn spawn(env: &Environment, port: u16) -> Result<Harness, String> {
         .env("PATH", &env.path)
         .env("NO_COLOR", "1")
         .stdin(Stdio::null())
-        .stdout(log_stdio())
-        .stderr(log_stdio());
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
 
     #[cfg(unix)]
     {
@@ -301,11 +340,25 @@ pub fn spawn(env: &Environment, port: u16) -> Result<Harness, String> {
         command.process_group(0);
     }
 
-    let child = command
+    let mut child = command
         .spawn()
         .map_err(|err| format!("Failed to launch DeepSeek Harness: {err}"))?;
 
-    Ok(Harness { child, port })
+    // Pump both streams to the log so the printed token URL can be captured
+    // instead of lost in a file the child writes to directly.
+    let printed_url = Arc::new(Mutex::new(None));
+    if let Some(stdout) = child.stdout.take() {
+        forward_output(stdout, printed_url.clone());
+    }
+    if let Some(stderr) = child.stderr.take() {
+        forward_output(stderr, printed_url.clone());
+    }
+
+    Ok(Harness {
+        child,
+        port,
+        printed_url,
+    })
 }
 
 #[cfg(test)]
@@ -318,6 +371,16 @@ mod tests {
         assert_eq!(parse_version("24.12.0"), Some((24, 12, 0)));
         assert_eq!(parse_version("22.19.0-rc.1"), Some((22, 19, 0)));
         assert_eq!(parse_version("garbage"), None);
+    }
+
+    #[test]
+    fn extracts_printed_token_url() {
+        assert_eq!(
+            extract_url("dsh web: http://127.0.0.1:49152/?token=AbC123"),
+            Some("http://127.0.0.1:49152/?token=AbC123".to_string())
+        );
+        assert_eq!(extract_url("no url here"), None);
+        assert_eq!(extract_url("http://127.0.0.1:49152/"), None);
     }
 
     #[test]
