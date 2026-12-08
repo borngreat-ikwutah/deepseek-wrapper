@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use crate::process::{parse_version, Environment};
 
 pub const MIN_NODE_VERSION: (u64, u64, u64) = (22, 19, 0);
-pub const STARTUP_TIMEOUT: Duration = Duration::from_secs(45);
+pub const STARTUP_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// Ensures Node.js is present and new enough to run the harness.
 pub fn check_node(env: &Environment) -> Result<(), String> {

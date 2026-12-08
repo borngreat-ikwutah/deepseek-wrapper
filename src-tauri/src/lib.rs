@@ -3,7 +3,7 @@ mod process;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager, RunEvent, State, Url};
 
@@ -42,7 +42,7 @@ fn start_blocking(shared: &SharedHarness) -> Result<String, String> {
     {
         let guard = shared.lock().unwrap_or_else(|err| err.into_inner());
         if let Some(harness) = guard.as_ref() {
-            return Ok(harness.url());
+            return Ok(harness.navigate_url());
         }
     }
 
@@ -56,7 +56,15 @@ fn start_blocking(shared: &SharedHarness) -> Result<String, String> {
         return Err(err);
     }
 
-    let url = harness.url();
+    // `dsh web` prints its token URL as it starts listening; the bare URL
+    // only serves an auth-required page, so give the capture thread a brief
+    // chance to deliver it before handing back the navigation target.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while harness.navigate_url() == harness.url() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    let url = harness.navigate_url();
     *shared.lock().unwrap_or_else(|err| err.into_inner()) = Some(harness);
     Ok(url)
 }
@@ -156,7 +164,7 @@ fn spawn_monitor(app: AppHandle, shared: SharedHarness, shutting_down: Arc<Atomi
                 .lock()
                 .unwrap_or_else(|err| err.into_inner())
                 .as_ref()
-                .map(|harness| harness.url());
+                .map(|harness| harness.navigate_url());
             if let Some(url) = url {
                 navigate(&app, &url);
             }
