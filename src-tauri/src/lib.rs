@@ -1,4 +1,5 @@
 mod health;
+mod links;
 mod process;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -172,6 +173,38 @@ fn spawn_monitor(app: AppHandle, shared: SharedHarness, shutting_down: Arc<Atomi
     });
 }
 
+/// Builds the main window in code so navigation and new-window requests can be
+/// intercepted. The window comes from the config with `create: false`, which
+/// keeps its label and sizing in one place.
+fn build_main_window(app: &tauri::App) -> tauri::Result<()> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .cloned()
+        .ok_or(tauri::Error::WindowNotFound)?;
+
+    tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+        .on_navigation(|url| {
+            if links::is_internal_scheme(url.scheme()) || links::is_internal_host(url.host_str()) {
+                return true;
+            }
+            links::open_external(url.as_str());
+            false
+        })
+        .on_new_window(|url, _features| {
+            if !links::is_internal_scheme(url.scheme()) {
+                links::open_external(url.as_str());
+            }
+            tauri::webview::NewWindowResponse::Deny
+        })
+        .build()?;
+
+    Ok(())
+}
+
 fn install_signal_handlers(app: &AppHandle) {
     use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 
@@ -200,6 +233,7 @@ pub fn run() {
             quit_app
         ])
         .setup(|app| {
+            build_main_window(app)?;
             install_signal_handlers(&app.handle().clone());
             let state = app.state::<AppState>();
             spawn_monitor(

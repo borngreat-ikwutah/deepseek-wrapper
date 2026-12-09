@@ -10,6 +10,30 @@ use std::time::{Duration, Instant};
 
 pub const LOOPBACK_HOST: &str = "127.0.0.1";
 const LOG_FILE: &str = "deepseek-harness.log";
+const LINK_PATCH_FILE: &str = "deepseek-harness-web-patch.yml";
+
+/// Where the harness should send a chat link by default. `new-tab` lets the
+/// desktop shell hand the URL to the system browser; `sidebar` keeps the
+/// harness's own in-app browser.
+fn link_opening() -> &'static str {
+    match std::env::var("DSH_LINK_OPENING").as_deref().map(str::trim) {
+        Ok("sidebar") => "sidebar",
+        _ => "new-tab",
+    }
+}
+
+/// Writes an overlay that sets the web UI's link destination. The harness
+/// stores this as a default, so a choice made in its own settings still wins.
+fn write_link_patch() -> Result<PathBuf, String> {
+    let path = std::env::temp_dir().join(LINK_PATCH_FILE);
+    let body = format!(
+        "- id: ui-chat\n  name: '@deepseek-ai/dsh-client-ui-chat'\n  config:\n    linkOpening: {}\n",
+        link_opening()
+    );
+    std::fs::write(&path, body)
+        .map_err(|err| format!("Could not write the harness link patch: {err}"))?;
+    Ok(path)
+}
 
 /// Tool locations plus the PATH we hand to the child process.
 pub struct Environment {
@@ -300,15 +324,21 @@ fn forward_output<R: Read + Send + 'static>(
 }
 
 fn base_command(env: &Environment) -> Result<Command, String> {
+    let patch = write_link_patch()?;
+
     if let Some(dsh) = &env.dsh {
         let mut command = Command::new(dsh);
-        command.arg("web");
+        command
+            .args(["--profile", "web", "--patch"])
+            .arg(&patch);
         return Ok(command);
     }
 
     if let Some(npx) = &env.npx {
         let mut command = Command::new(npx);
-        command.args(["-y", "@deepseek-ai/dsh", "web"]);
+        command
+            .args(["-y", "@deepseek-ai/dsh", "--profile", "web", "--patch"])
+            .arg(&patch);
         return Ok(command);
     }
 
@@ -318,8 +348,9 @@ fn base_command(env: &Environment) -> Result<Command, String> {
         .to_string())
 }
 
-/// Spawns `dsh web --host 127.0.0.1 --no-open --port <port>` (or the npx
-/// fallback) in its own process group so the whole tree can be signalled later.
+/// Spawns `dsh --profile web --patch <link patch> --host 127.0.0.1 --no-open
+/// --port <port>` (or the npx fallback) in its own process group so the whole
+/// tree can be signalled later.
 pub fn spawn(env: &Environment, port: u16) -> Result<Harness, String> {
     let mut command = base_command(env)?;
     command

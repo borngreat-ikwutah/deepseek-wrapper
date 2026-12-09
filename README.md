@@ -58,6 +58,10 @@ it can run across distributions.
         `dsh web` ── writes logs to /tmp/deepseek-harness.log
 ```
 
+- Chat links open in the desktop browser. The wrapper applies a small profile
+  overlay that sets the harness link destination to `new-tab`, then hands any
+  navigation outside loopback to `xdg-open` (or `gio open`). Set
+  `DSH_LINK_OPENING=sidebar` to keep links in the harness's own browser panel.
 - Bind address is hard-coded to `127.0.0.1`; the UI is never exposed on the LAN.
 - After startup the wrapper verifies the listening socket via `/proc/net/tcp{,6}`
   and refuses to continue if `dsh` bound to a wildcard/LAN address.
@@ -98,10 +102,11 @@ it can run across distributions.
 
 ## Configuration
 
-| Variable       | Default        | Purpose                                             |
-| -------------- | -------------- | --------------------------------------------------- |
-| `DSH_BIN`      | auto (`dsh`)   | Full path to the `dsh` executable.                  |
-| `DSH_WEB_PORT` | auto (free)    | Pin a specific loopback port (must be >= 1024).     |
+| Variable           | Default        | Purpose                                                        |
+| ------------------ | -------------- | -------------------------------------------------------------- |
+| `DSH_BIN`          | auto (`dsh`)   | Full path to the `dsh` executable.                             |
+| `DSH_WEB_PORT`     | auto (free)    | Pin a specific loopback port (must be >= 1024).                |
+| `DSH_LINK_OPENING` | `new-tab`      | `new-tab` sends chat links to the system browser; `sidebar` keeps the harness's in-app browser. |
 
 Server output is appended to `/tmp/deepseek-harness.log`.
 
